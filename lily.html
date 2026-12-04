@@ -15,6 +15,10 @@
   #ui span{cursor:pointer;padding:6px 2px}
   #ui span:hover{color:rgba(255,255,255,.75)}
   #ui span.on{color:#fff}
+  @media (hover:none){                 /* phones and tablets: no mouse to reveal it, so always show it */
+    #ui{opacity:1;bottom:12px;gap:4px 16px;font-size:13px}
+    #ui span{padding:8px 2px}
+  }
 </style>
 </head>
 <body>
