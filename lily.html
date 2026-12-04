@@ -677,6 +677,8 @@ addEventListener('resize', resize); resize();
 
 const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 addEventListener('pointermove', e => { mouse.tx = e.clientX / W * 2 - 1; mouse.ty = e.clientY / H * 2 - 1; showUI(); });
+addEventListener('pointerdown', showUI);           // a tap on a phone shows the menu too
+showUI(); clearTimeout(uiTimer); uiTimer = setTimeout(() => ui.classList.remove('show'), 5000);   // visible at first
 let paused = false, t = 0, last = performance.now();
 addEventListener('keydown', e => {
   if (e.key === ' ') { paused = !paused; e.preventDefault(); return; }
