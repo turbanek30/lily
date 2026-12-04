@@ -9,6 +9,7 @@
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   #ui{position:fixed;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:22px;
       font:12px/1 system-ui,sans-serif;letter-spacing:.08em;color:rgba(255,255,255,.4);
+      flex-wrap:wrap;row-gap:4px;padding:0 12px;
       opacity:0;transition:opacity .6s;user-select:none}
   #ui.show,#ui:hover{opacity:1}
   #ui span{cursor:pointer;padding:6px 2px}
@@ -146,6 +147,51 @@ const SPECIES = {
     ],
     center: { type: 'disk', R: 0.18, h: 0.07, n: 6000, inner: [0.82, 0.56, 0.04], outer: [1.0, 0.8, 0.12], rim: [0.95, 0.9, 0.35] },
   },
+
+  // A tree: `tree` holds the branching; pal / petals / center describe one (tiny) blossom.
+  //   len, rad   trunk length and radius        depth  how many times it forks
+  //   kids       branches per fork              spread angle of a side branch from its parent
+  //   up         how much branches reach up     lenK, radK  length / radius kept per fork
+  //   crown      'blossom' or 'leaves'          perTip blossoms or leaves per twig end, cluster spread
+  //   size       blossom / leaf size            fall, fallen, grass  falling flakes, ground flakes, grass blades
+  cherry: {
+    name: 'Cherry tree',
+    tree: {
+      root: [0, -2.2, 0], len: 1.1, rad: 0.12, depth: 6, kids: [2, 3], spread: [0.4, 0.75], up: 0.25,
+      lenK: [0.68, 0.82], radK: [0.66, 0.74], bark: [[0.13, 0.08, 0.07], [0.3, 0.2, 0.16]],
+      crown: 'blossom', perTip: [1, 3], cluster: 0.13, size: [0.065, 0.085],
+      fall: 260, fallen: 1400, grass: 700,
+    },
+    pal: {
+      base: [0.93, 0.45, 0.62], edge: [0.98, 0.66, 0.78], vein: [0.85, 0.35, 0.55], rim: [1.0, 0.86, 0.92], rimAmt: 0.6,
+      nectar: [0.75, 0.12, 0.35], nectarAmt: 0.9, spot: [0.8, 0.3, 0.5], spots: 0,
+      back: [0.95, 0.7, 0.8], backBase: [0.75, 0.5, 0.55], hair: [1, 0.9, 0.95],
+      wilt: [[0.9, 0.75, 0.7], [0.8, 0.6, 0.6]], bud: [0.9, 0.4, 0.55],
+    },
+    petals: [
+      { n: 5, jit: 0.1, L: 0.95, W: [0.3, 0.36], phi0: [1.0, 1.3], a1: [0.1, 0.3], a2: [0, 0.25], tw: [-0.3, 0.3], bend: [-0.05, 0.05],
+        k: [-0.12, 0.05], ruf: [0.05, 0.12], fr: [6, 10], groove: 0.02, tip: 0.72, r0: 0.05, pts: 38, hair: 2 },
+    ],
+    center: {
+      type: 'stamens', n: 8, dens: 0.025, len: [0.35, 0.5], spread: [0.3, 0.5], pistil: 0.45, pistilSpread: 0.05,
+      fil: [[1, 0.85, 0.9], [1, 0.95, 0.95]], anther: [[0.95, 0.75, 0.2], [1, 0.9, 0.4]],
+      style: [0.8, 0.9, 0.6], stigma: [0.9, 0.9, 0.5],
+    },
+  },
+
+  autumn: {
+    name: 'Autumn tree',
+    tree: {
+      root: [0, -2.2, 0], len: 1.1, rad: 0.13, depth: 6, kids: [2, 3], spread: [0.45, 0.8], up: 0.2,
+      lenK: [0.68, 0.82], radK: [0.66, 0.74], bark: [[0.09, 0.08, 0.07], [0.26, 0.22, 0.19]],
+      crown: 'leaves', perTip: [3, 6], cluster: 0.16, size: [0.1, 0.16], leafW: 0.3, leafPts: 90,
+      leafCols: [
+        [[0.5, 0.08, 0.03], [0.85, 0.25, 0.05]], [[0.65, 0.3, 0.03], [0.95, 0.58, 0.08]],
+        [[0.6, 0.45, 0.04], [0.95, 0.78, 0.18]], [[0.2, 0.3, 0.06], [0.45, 0.52, 0.14]],
+      ],
+      fall: 220, fallen: 1800, grass: 700,
+    },
+  },
 };
 
 const PTS = [], HAIR = [], CONN = [];
@@ -210,7 +256,8 @@ function addPetal(fr, o, pal, mode, nPts, nHair) {
     let front = n[2] > 0; if (!front) n = [-n[0], -n[1], -n[2]];
     let c;
     if (mode === 'leaf') {
-      c = mix3(C.leafD, C.leafL, 0.25 + 0.5 * rand() * u); if (av < 0.06) c = mix3(c, C.leafL, 0.6);
+      const lc = o.cols || [C.leafD, C.leafL];
+      c = mix3(lc[0], lc[1], 0.25 + 0.5 * rand() * u); if (av < 0.06) c = mix3(c, lc[1], 0.6);
     } else if (mode === 'wilt') {
       c = mix3(pal.wilt[0], pal.wilt[1], smooth(0.25, 0.9, av) * 0.8 + 0.15 * Math.sin(u * 9 + v * 3));
       c = mix3(c, pal.rim, smooth(0.86, 1, av) * 0.8);
@@ -244,7 +291,7 @@ function addPetal(fr, o, pal, mode, nPts, nHair) {
     d = norm([d[0] + rnd(-.45, .45), d[1] + rnd(-.45, .45), d[2] + rnd(-.45, .45)]);
     const len = o.L * rnd(0.025, 0.075) * (rand() < 0.08 ? 2.2 : 1) * (mode === 'leaf' ? 0.6 : 1);
     const W = fr.pt(P), V = fr.dir(d).map(x => x * len);
-    const base = mode === 'leaf' ? [0.45, 0.6, 0.3] : mode === 'wilt' ? [0.95, 0.88, 0.6] : pal.hair;
+    const base = mode === 'leaf' ? (o.cols ? o.cols[1] : [0.45, 0.6, 0.3]) : mode === 'wilt' ? [0.95, 0.88, 0.6] : pal.hair;
     const tip = mode === 'leaf' ? [0.7, 0.8, 0.55] : [1, 0.95, 0.96];
     const seed = rand();
     put(HAIR, W, base, V, seed, 0); put(HAIR, W, tip, V, seed, 1);
@@ -267,13 +314,13 @@ function petalOpts(L, az, g, droop) {
 }
 
 function addStamens(fr, L, s) {
-  const base = rnd(0, TAU), n = s.n;
+  const base = rnd(0, TAU), n = s.n, dn = s.dens ?? 1;   // dens < 1: fewer points, for tiny blossoms
   for (let i = 0; i <= n; i++) {
     const pist = i === n, a = pist ? rnd(0, TAU) : base + i * TAU / n + rnd(-.25, .25);
     const len = L * (pist ? s.pistil : rnd(s.len[0], s.len[1])), spread = pist ? s.pistilSpread : rnd(s.spread[0], s.spread[1]);
     const ca = Math.cos(a), sa = Math.sin(a);
     const at = t => { const r = spread * len * t * t, z = len * t * (1 - 0.15 * t); return [ca * r, sa * r, z]; };
-    for (let k = 0; k < 520; k++) {
+    for (let k = 0; k < 520 * dn; k++) {
       const t = rand(), p = at(t), j = 0.007 * L;
       const c = pist ? s.style : mix3(s.fil[0], s.fil[1], t);
       const sh = rnd(0.7, 1.15);
@@ -281,7 +328,7 @@ function addStamens(fr, L, s) {
     }
     const tip = at(1), t0 = at(0.96), ax = norm([tip[0] - t0[0], tip[1] - t0[1], tip[2] - t0[2]]);
     const side = norm(cross(ax, [ca, sa, 0.3]));
-    for (let k = 0; k < (pist ? 160 : 420); k++) {     // anther / stigma
+    for (let k = 0; k < (pist ? 160 : 420) * dn; k++) {     // anther / stigma
       const q = rnd(-1, 1), th = rnd(0, TAU), rr = (pist ? 0.022 : 0.02) * L * Math.sqrt(1 - q * q);
       const along = pist ? ax : side, o2 = cross(along, pist ? side : ax), hl = (pist ? 0.02 : 0.075) * L;
       const p = [0, 1, 2].map(m => tip[m] + along[m] * q * hl + (o2[m] * Math.cos(th) + (pist ? side[m] : ax[m]) * Math.sin(th)) * rr);
@@ -334,9 +381,9 @@ function addFlower(sp, center, axis, L, wilt) {
   if (c && c.type === 'disk') addDisk(fr, L, c, wilt);
 }
 
-function addLeaf(origin, axis, az, L, w) {
+function addLeaf(origin, axis, az, L, w, pts = 6500, hair = 160, cols) {
   const fr = frame(origin, axis);
-  addPetal(fr, { L, W: L * w, az, phi0: rnd(0.9, 1.3), a1: rnd(0.2, 0.6), a2: rnd(0, 0.5), tw: rnd(-.5, .5), bend: rnd(-.1, .1), k: 0.5, ruf: 0.05, fr: 9, ph: rnd(0, TAU) }, null, 'leaf', 6500, 160);
+  addPetal(fr, { L, W: L * w, az, phi0: rnd(0.9, 1.3), a1: rnd(0.2, 0.6), a2: rnd(0, 0.5), tw: rnd(-.5, .5), bend: rnd(-.1, .1), k: 0.5, ruf: 0.05, fr: 9, ph: rnd(0, TAU), cols }, null, 'leaf', pts, hair);
 }
 
 function addBud(center, axis, L, tint) {
@@ -372,6 +419,88 @@ function addStem(a, ctrl, b, rad) {
 
 let stemEnd = 0;                      // PTS index where the stems end and the flowers/leaves begin
 function buildScene(sp) {
+  if (sp.tree) buildTree(sp); else buildBouquet(sp);
+  addWisps();
+}
+
+// ---- trees: a trunk that forks again and again; blossoms or leaves sit at the twig ends ----
+const pick = a => rnd(a[0], a[1]), pickInt = a => a[0] + (rand() * (a[1] - a[0] + 1) | 0);
+function orth(d) { const u = norm(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); return [u, cross(d, u)]; }
+function tilt(d, a, phi) {             // turn direction d away by angle a, towards azimuth phi
+  const [u, v] = orth(d), c = Math.cos(a), s = Math.sin(a), cp = Math.cos(phi), sp = Math.sin(phi);
+  return norm([0, 1, 2].map(i => d[i] * c + (u[i] * cp + v[i] * sp) * s));
+}
+
+function addLimb(a, ctrl, b, r0, r1, bark) {     // a tapered, gently curved tube of bark
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const n = Math.round(Math.PI * (r0 + r1) * len * 9000 + len * 150);
+  for (let i = 0; i < n; i++) {
+    const t = rand(), m = 1 - t, th = rnd(0, TAU), ct = Math.cos(th), st = Math.sin(th);
+    const tg = norm([0, 1, 2].map(q => 2 * m * (ctrl[q] - a[q]) + 2 * t * (b[q] - ctrl[q])));
+    const [u, v] = orth(tg), r = r0 + (r1 - r0) * t;
+    const nr = [0, 1, 2].map(q => u[q] * ct + v[q] * st);
+    const p = [0, 1, 2].map(q => m * m * a[q] + 2 * m * t * ctrl[q] + t * t * b[q] + nr[q] * r);
+    const furrow = 0.5 + 0.5 * Math.sin(th * 9 + 2 * Math.sin(t * len * 6 + th * 2));   // lengthwise bark ridges
+    const sh = (0.25 + 0.85 * lit(nr)) * rnd(0.8, 1.2);
+    put(PTS, p, mix3(bark[0], bark[1], furrow).map(x => Math.min(1, x * sh)), [0, 0, 0], rand(), 0);
+    if (i % 30 === 0) surfSamples.push(p);
+  }
+}
+
+function buildTree(sp) {
+  const T = sp.tree, tips = [];
+  stemEnd = 0;                          // the whole tree counts for framing
+  const grow = (p, d, len, r, depth) => {
+    const d2 = norm([d[0] + rnd(-.22, .22), d[1] + rnd(-.08, .12), d[2] + rnd(-.22, .22)]);
+    const end = p.map((x, i) => x + d2[i] * len), ctrl = p.map((x, i) => x + d[i] * len * 0.5);
+    const r1 = r * pick(T.radK);
+    addLimb(p, ctrl, end, depth === T.depth ? r * 1.35 : r, r1, T.bark);
+    if (depth === 0) { tips.push({ p: end, d: d2 }); return; }
+    if (depth === 1) tips.push({ p: p.map((x, i) => 0.25 * x + 0.5 * ctrl[i] + 0.25 * end[i]), d: d2 });
+    const kids = pickInt(T.kids), ph = rnd(0, TAU);
+    for (let k = 0; k < kids; k++) {
+      let nd = tilt(d2, pick(T.spread) * (k === 0 ? 0.45 : 1), ph + k * TAU / kids + rnd(-.4, .4));
+      nd = norm([nd[0], nd[1] + T.up, nd[2]]);
+      grow(end, nd, len * pick(T.lenK), r1 * (k === 0 ? 1 : rnd(0.72, 0.88)), depth - 1);
+    }
+  };
+  grow(T.root, [0, 1, 0], T.len, T.rad, T.depth);
+
+  const leafCol = () => T.leafCols[rand() * T.leafCols.length | 0];
+  for (const tp of tips) for (let j = pickInt(T.perTip); j > 0; j--) {
+    const c = tp.p.map((x, i) => x + rnd(-1, 1) * T.cluster + tp.d[i] * T.cluster * 0.5);
+    const ax = norm([tp.d[0] + rnd(-.9, .9), tp.d[1] + rnd(-.5, .9), tp.d[2] + rnd(-.9, .9) + 0.5]);
+    if (T.crown === 'blossom') addFlower(sp, c, ax, pick(T.size), false);
+    else addLeaf(c, ax, rnd(0, TAU), pick(T.size), T.leafW, T.leafPts, 3, leafCol());
+  }
+
+  // Petals / leaves coming loose: tiny flakes that the shader lets fall to the ground and start over.
+  const ground = T.root[1];
+  const flakeCol = () => { const cs = T.crown === 'blossom' ? [sp.pal.base, sp.pal.edge] : leafCol(); return mix3(cs[0], cs[1], rand()); };
+  for (let i = 0; i < T.fall; i++) {
+    const tp = tips[rand() * tips.length | 0], c = tp.p.map(x => x + rnd(-0.15, 0.15));
+    const drop = [rnd(0.1, 0.6), ground - c[1] + rnd(0, 0.05), rnd(-0.3, 0.3)];   // drifts right as it falls
+    const col = flakeCol(), seed = rand(), sz = T.crown === 'blossom' ? 0.012 : 0.022, a = rnd(0, TAU);
+    for (let k = 0; k < 8; k++) {
+      const q = rnd(-1, 1), w = rnd(-0.5, 0.5);
+      const p = [c[0] + (q * Math.cos(a) - w * Math.sin(a)) * sz, c[1] + (q * Math.sin(a) + w * Math.cos(a)) * sz, c[2] + rnd(-.3, .3) * sz];
+      put(PTS, p, col.map(x => Math.min(1, x * rnd(0.8, 1.2))), drop, seed, 2);   // flag 2 = falling
+    }
+  }
+  for (let i = 0; i < T.fallen; i++) {                 // already on the ground
+    const r = 1.5 * Math.sqrt(rand()), th = rnd(0, TAU);
+    const p = [T.root[0] + r * Math.cos(th) * 1.1, ground + rnd(0, 0.015), T.root[2] + r * Math.sin(th) * 0.7];
+    put(PTS, p, flakeCol().map(x => x * rnd(0.45, 0.8)), [0, 0, 0], rand(), 0);
+  }
+  for (let i = 0; i < T.grass; i++) {                  // grass blades, drawn as swaying hairs
+    const r = 1.8 * Math.sqrt(rand()), th = rnd(0, TAU);
+    const p = [T.root[0] + r * Math.cos(th) * 1.1, ground, T.root[2] + r * Math.sin(th) * 0.7];
+    const v = [rnd(-.03, .03), rnd(0.04, 0.12), rnd(-.03, .03)], seed = rand();
+    put(HAIR, p, [0.08, 0.2, 0.05], v, seed, 0); put(HAIR, p, [0.3, 0.5, 0.18], v, seed, 1);
+  }
+}
+
+function buildBouquet(sp) {
   const root = [0.12, -2.5, -0.35];
   const F = [
     { c: [-0.52, 0.80, 0.00], a: [-0.72, 0.28, 0.63], L: 1.15 },
@@ -394,7 +523,9 @@ function buildScene(sp) {
   addBud(bud.c, bud.a, bud.L, sp.pal.bud);
   addFlower(sp, wilt.c, wilt.a, wilt.L, true);
   for (const f of F) addFlower(sp, f.c, f.a, f.L, false);
+}
 
+function addWisps() {
   const bins = new Map(), bh = 0.022;
   surfSamples.forEach((p, i) => { const k = Math.floor(p[1] / bh); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); });
   // Faint wisps linking surfaces across the bouquet: gently curved arcs that fade out at both
@@ -462,21 +593,28 @@ vec3 flow(vec3 p, float t){
     sin(p.x*2.9 + p.y*1.1 + t*0.43) + 0.6*sin(p.y*2.5 - t*0.52));
 }
 void main(){
-  float s = aSF.x, tip = aSF.y;
+  float s = aSF.x, tip = aSF.y, fl = 1.0;
   vec3 p = aPos;
-  p += 0.045 * flow(p, uT);                                   // slow breathing wobble
+  if (tip > 1.5) {                                            // falling flake: drops along aVec, then starts over
+    float ph = fract(uT * 0.04 + s * 13.0);
+    p += aVec * ph + 0.15 * ph * vec3(sin(uT*0.8 + s*40.0), 0.0, cos(uT*0.6 + s*30.0));
+    fl = smoothstep(0.0, 0.06, ph) * (1.0 - smoothstep(0.88, 1.0, ph));
+  }
+  p += 0.045 * flow(p, uT);                                  // slow breathing wobble
   p += 0.012 * flow(p*3.7 + 4.0, uT*1.9);                     // finer ripple over the surface
   p += 0.0035 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));  // grain shimmer
-  vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
-  hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
-  p += tip * hv;
+  if (tip < 1.5) {
+    vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
+    hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
+    p += tip * hv;
+  }
   vec3 q = uR * (p - uC);
   float w = 6.0 - q.z;
   gl_Position = vec4(q.x*uF/uAsp, q.y*uF, (-q.z*0.15 - uBias)*w, w);
   gl_PointSize = uPs * uSize * 6.0 / w;
   float fog = mix(0.5, 1.0, smoothstep(-1.3, 0.9, q.z));    // farther = dimmer, for depth
   float fade = smoothstep(uFade.x, uFade.y, aPos.y);         // stems fade out below the flowers
-  vC = vec4(aCol * fog * fade, uAlpha * (1.0 - 0.45*tip));
+  vC = vec4(aCol * fog * fade * fl, uAlpha * (1.0 - 0.45*min(tip, 1.0)));
 }`;
 const FS = `
 precision mediump float;
